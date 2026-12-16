@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard | MIST Blitz</title>
+  <link rel="stylesheet" href="./shared/theme.css" />
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-title">MIST <span>BLITZ</span></div>
+      </div>
+
+      <!-- Dynamically populated from modules/registry.js -->
+      <ul class="nav-links" id="navLinks"></ul>
+
+      <button id="logoutBtn" class="btn btn-outline">Log Out</button>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <button class="menu-toggle" id="menuToggle">☰ Menu</button>
+        <div class="user-badge">
+          Driver: <strong id="topbarUser">Loading...</strong>
+        </div>
+      </header>
+
+      <!-- Active module renders here -->
+      <main class="content" id="moduleContainer">
+        <p style="color: var(--text-muted);">Loading workspace...</p>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { apiRequest } from "./shared/api.js";
+    import { CONFIG } from "./shared/config.js";
+    import { MODULES } from "./modules/registry.js";
+
+    const navLinks = document.getElementById("navLinks");
+    const container = document.getElementById("moduleContainer");
+    const sidebar = document.getElementById("sidebar");
+    let currentUser = { name: "Member" };
+
+    // 1. Mobile sidebar toggle
+    document.getElementById("menuToggle").addEventListener("click", () => {
+      sidebar.classList.toggle("open");
+    });
+
+    // 2. Build sidebar dynamically from registry.js
+    function buildSidebar() {
+      navLinks.innerHTML = MODULES.map(
+        (m) => `
+          <li>
+            <button class="nav-btn" data-id="${m.id}">
+              <span>${m.icon}</span> ${m.label}
+            </button>
+          </li>
+        `
+      ).join("");
+
+      navLinks.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => loadModule(btn.dataset.id));
+      });
+    }
+
+    // 3. Load a module dynamically
+    async function loadModule(id) {
+      const mod = MODULES.find((m) => m.id === id) || MODULES[0];
+      if (!mod) return;
+
+      navLinks.querySelectorAll(".nav-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.id === mod.id);
+      });
+      sidebar.classList.remove("open");
+
+      const moduleExports = await mod.load();
+      container.innerHTML = "";
+      moduleExports.render(container, {
+        user: currentUser,
+        modules: MODULES,
+        navigate: loadModule,
+      });
+    }
+
+    // 4. Logout
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      try {
+        await apiRequest(CONFIG.ENDPOINTS.LOGOUT, { method: "POST", skipAuthRedirect: true });
+      } catch (_) {}
+      localStorage.removeItem("mb_token");
+      window.location.href = "./index.html";
+    });
+
+    // 5. Boot dashboard: fetch user from backend (401 auto-redirects to index.html)
+    async function init() {
+      const data = await apiRequest(CONFIG.ENDPOINTS.ME);
+      currentUser = data.user || data;
+      document.getElementById("topbarUser").textContent = currentUser.name || "Member";
+
+      buildSidebar();
+      await loadModule(MODULES[0]?.id);
+    }
+
+    init();
+  </script>
+</body>
+</html>

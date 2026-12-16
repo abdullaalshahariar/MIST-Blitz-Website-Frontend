@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login | MIST Blitz</title>
+  <link rel="stylesheet" href="./shared/theme.css" />
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand-title">MIST <span>BLITZ</span></div>
+
+      <!-- LOGIN VIEW -->
+      <div id="loginView">
+        <p class="auth-subtitle">Sign in to access your team workspace.</p>
+        <div id="loginError" class="error-msg"></div>
+
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="email">Username</label>
+            <input type="text" id="email" placeholder="username" required />
+          </div>
+          <div class="form-group">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <label for="password" style="margin-bottom: 0.35rem;">Password</label>
+              <a href="#" id="showForgotLink" style="font-size: 0.8rem; margin-bottom: 0.35rem;">Forgot password?</a>
+            </div>
+            <input type="password" id="password" placeholder="••••••••" required />
+          </div>
+          <button type="submit" id="submitBtn" class="btn">Log In</button>
+        </form>
+
+        <div class="auth-footer">
+          New to the team? <a href="./signup.html">Create an account</a>
+        </div>
+      </div>
+
+      <!-- FORGOT PASSWORD VIEW -->
+      <div id="forgotView" style="display: none;">
+        <p class="auth-subtitle">Enter your email to receive a password reset link.</p>
+        <div id="forgotError" class="error-msg"></div>
+        <div id="forgotSuccess" class="error-msg" style="background: rgba(34, 197, 94, 0.14); border-color: #22c55e; color: #86efac;"></div>
+
+        <form id="forgotForm">
+          <div class="form-group">
+            <label for="forgotEmail">Email</label>
+            <input type="email" id="forgotEmail" placeholder="you@mist.ac.bd" required />
+          </div>
+          <button type="submit" id="forgotBtn" class="btn">Send Reset Link</button>
+        </form>
+
+        <div class="auth-footer">
+          Remembered it? <a href="#" id="backToLoginLink">Back to Log In</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { CONFIG } from "./shared/config.js";
+
+    const loginView = document.getElementById("loginView");
+    const forgotView = document.getElementById("forgotView");
+
+    document.getElementById("showForgotLink").addEventListener("click", (e) => {
+      e.preventDefault();
+      loginView.style.display = "none";
+      forgotView.style.display = "block";
+    });
+
+    document.getElementById("backToLoginLink").addEventListener("click", (e) => {
+      e.preventDefault();
+      forgotView.style.display = "none";
+      loginView.style.display = "block";
+    });
+
+    // Login
+    const loginForm = document.getElementById("loginForm");
+    const loginErr = document.getElementById("loginError");
+    const loginBtn = document.getElementById("submitBtn");
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginErr.style.display = "none";
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Signing in...";
+
+      try {
+        const body = new URLSearchParams({
+          username: document.getElementById("email").value.trim(),
+          password: document.getElementById("password").value,
+        });
+
+        const res = await fetch(`${CONFIG.API_BASE_URL}${CONFIG.ENDPOINTS.LOGIN}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          credentials: "include",
+          body,
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Invalid credentials");
+
+        if (data.access_token) localStorage.setItem("mb_token", data.access_token);
+        window.location.href = "./dashboard.html";
+      } catch (err) {
+        loginErr.textContent = err.message;
+        loginErr.style.display = "block";
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Log In";
+      }
+    });
+
+    // Forgot Password
+    const forgotForm = document.getElementById("forgotForm");
+    const forgotErr = document.getElementById("forgotError");
+    const forgotOk = document.getElementById("forgotSuccess");
+    const forgotBtn = document.getElementById("forgotBtn");
+
+    forgotForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      forgotErr.style.display = "none";
+      forgotOk.style.display = "none";
+      forgotBtn.disabled = true;
+      forgotBtn.textContent = "Sending...";
+
+      try {
+        const res = await fetch(`${CONFIG.API_BASE_URL}${CONFIG.ENDPOINTS.FORGOT_PASSWORD}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("forgotEmail").value.trim(),
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Could not process request");
+
+        forgotForm.reset();
+        forgotOk.textContent = "If an account exists with that email, a reset link has been sent.";
+        forgotOk.style.display = "block";
+      } catch (err) {
+        forgotErr.textContent = err.message;
+        forgotErr.style.display = "block";
+      } finally {
+        forgotBtn.disabled = false;
+        forgotBtn.textContent = "Send Reset Link";
+      }
+    });
+  </script>
+</body>
+</html>

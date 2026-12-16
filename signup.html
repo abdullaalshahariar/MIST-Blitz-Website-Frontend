@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign Up | MIST Blitz</title>
+  <link rel="stylesheet" href="./shared/theme.css" />
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand-title">MIST <span>BLITZ</span></div>
+      <p class="auth-subtitle">Create your team account.</p>
+
+      <div id="signupError" class="error-msg"></div>
+      <div id="signupSuccess" class="error-msg" style="background: rgba(34, 197, 94, 0.14); border-color: #22c55e; color: #86efac;"></div>
+
+      <form id="signupForm">
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" placeholder="e.g., Tanvir Ahmed" required />
+        </div>
+
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input
+            type="text"
+            id="username"
+            placeholder="e.g., tanvir99"
+            pattern="[a-z0-9]+"
+            title="Lowercase letters and numbers only (no spaces or symbols)"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" placeholder="you@mist.ac.bd" required />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="••••••••" minlength="8" required />
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn">Create Account</button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="./index.html">Log in</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { CONFIG } from "./shared/config.js";
+
+    const form = document.getElementById("signupForm");
+    const errBox = document.getElementById("signupError");
+    const okBox = document.getElementById("signupSuccess");
+    const btn = document.getElementById("submitBtn");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.style.display = "none";
+      okBox.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Creating account...";
+
+      try {
+        const res = await fetch(`${CONFIG.API_BASE_URL}${CONFIG.ENDPOINTS.SIGNUP}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            name: document.getElementById("name").value.trim(),
+            username: document.getElementById("username").value.trim().toLowerCase(),
+            email: document.getElementById("email").value.trim(),
+            password: document.getElementById("password").value,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (res.status === 409) {
+          throw new Error("That username is already taken. Please choose another.");
+        }
+
+        if (!res.ok) {
+          // Handle FastAPI 422 validation array or standard detail string
+          const msg = Array.isArray(data.detail)
+            ? data.detail.map((d) => d.msg).join(", ")
+            : (data.detail || data.message || "Signup failed");
+          throw new Error(msg);
+        }
+
+        form.reset();
+        okBox.innerHTML = 'Account submitted! <a href="./index.html" style="color:#fff; text-decoration:underline;">Click here to log in</a>.';
+        okBox.style.display = "block";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Create Account";
+      }
+    });
+  </script>
+</body>
+</html>
